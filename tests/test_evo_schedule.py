@@ -218,6 +218,22 @@ async def test_write_schedule_skips_unchanged_groups() -> None:
     assert inverter.writes == []
 
 
+async def test_editing_one_slot_preserves_raw_registers_of_untouched_slots() -> None:
+    capture = _CAPTURE_SCHEDULED.copy()
+    # Start with the app capture, then vary the raw metadata of an untouched Feed-in slot.
+    capture[37:40] = [7, 3, 2]
+    inverter = FakeEvo(capture)
+    first, second, third, *_ = decode_groups(_CAPTURE_SCHEDULED[10:])
+    managed = build_managed_groups([replace(first, end=time(2, 45)), second, third], _SELF_USE_FILLER)
+
+    _, groups = await evo_schedule_service.async_write_schedule(inverter, managed, enabled=True)  # type: ignore[arg-type]
+
+    assert inverter.writes == [(48010, [*managed[0].to_registers(), *capture[20:]])]
+    assert groups[0].end == time(2, 45)
+    assert groups[0].flags == 0  # Firmware normalization remains accepted for Force Charge.
+    assert groups[2].to_registers() == capture[30:40]
+
+
 async def test_set_enabled_only_writes_switch() -> None:
     inverter = FakeEvo(_CAPTURE_SCHEDULED)
 

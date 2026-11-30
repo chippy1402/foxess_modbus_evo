@@ -41,6 +41,8 @@ _READ_COUNT = group_address(MANAGED_GROUP_COUNT) - SCHEDULER_ENABLE_ADDRESS
 _FIRST_GROUP_OFFSET = group_address(0) - SCHEDULER_ENABLE_ADDRESS
 # Give the inverter a moment to apply writes before reading back
 _VERIFY_DELAY_SECS = 1.0
+# The service sets the schedule fields at offsets 0–6. Offsets 7–9 are firmware metadata.
+_GROUP_METADATA_OFFSET = 7
 # Group offset +8 (flags): the inverter stores 0 there for a Force Charge slot written over Modbus, whatever
 # was written, and still grid-charges. Write the app's value but don't compare it.
 _FLAGS_OFFSET = 8
@@ -50,8 +52,8 @@ _UNVERIFIED_OFFSETS = frozenset(
 
 
 def _comparable(registers: list[int]) -> list[int]:
-    """Group registers without the flags field, for deciding whether a group needs writing."""
-    return [value for offset, value in enumerate(registers) if offset != _FLAGS_OFFSET]
+    """Return the schedule fields that determine whether the group changed."""
+    return registers[:_GROUP_METADATA_OFFSET]
 
 
 _SOC = vol.All(vol.Coerce(int), vol.Range(min=0, max=100))
@@ -185,10 +187,12 @@ async def async_write_schedule(
     changed = False
     for index, group in enumerate(wanted):
         registers = group.to_registers()
+        if _comparable(current_groups[index].to_registers()) == _comparable(registers):
+            continue
+        # Keep the exact register words of untouched groups in the full-block write.
         offset = _FIRST_GROUP_OFFSET + index * GROUP_SIZE
         expected_raw[offset : offset + GROUP_SIZE] = registers
-        if _comparable(current_groups[index].to_registers()) != _comparable(registers):
-            changed = True
+        changed = True
 
     if changed:
         # All managed groups (48010-48089) in one write, so a schedule is never left half-written.
