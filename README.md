@@ -67,6 +67,14 @@ For non-EVO inverters, the original [nathanmarlor/foxess_modbus](https://github.
 
 ![Example](images/example.png)
 
+### EVO battery diagnostics
+
+[v0.1.5](https://github.com/chippy1402/foxess_modbus_evo/releases/tag/v0.1.5) adds three optional, read-only diagnostics. Enable them from the FoxESS device’s entity list in Home Assistant:
+
+- **System SoC** reports the inverter’s system-level battery percentage.
+- **Reported Battery Charge Headroom** shows the charge power limit reported to Remote Control.
+- **Battery Warm-up Start Margin** compares the coldest cell temperature with the configured warm-up start threshold. A negative value means the cell is below the threshold. See the [warm-up notes](docs/evo/battery-warm-up.md) for the limits of this reading.
+
 ## Charge Periods
 
 If your inverter supports legacy charge periods, you can install the [Charge Periods Lovelace card](https://github.com/nathanmarlor/foxess_modbus_charge_period_card):
