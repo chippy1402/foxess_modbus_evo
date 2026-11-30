@@ -7,11 +7,14 @@ from typing import Callable
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorEntityDescription
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.const import Platform
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import Event
 from homeassistant.core import EventStateChangedData
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from ..common.entity_controller import EntityController
 from ..common.types import Inv
@@ -33,6 +36,7 @@ class ModbusLambdaSensorDescription(SensorEntityDescription, EntityFactory):  # 
     sources: list[str]
     # This might have fewer inputs than there are elements in sources, if some inputs are disabled
     method: Callable[[list[float]], Any]
+    source_temperature_unit: UnitOfTemperature | None = None
 
     @property
     def entity_type(self) -> type[Entity]:
@@ -87,6 +91,7 @@ class ModbusLambdaSensor(ModbusEntityMixin, SensorEntity):
         self.entity_description = entity_description
         self._source_entity_ids = source_entity_ids
         self._method = method
+        self._source_temperature_unit = entity_description.source_temperature_unit
 
     async def async_added_to_hass(self) -> None:
         """Add update callback after being added to hass."""
@@ -119,10 +124,16 @@ class ModbusLambdaSensor(ModbusEntityMixin, SensorEntity):
                 break
             try:
                 float_value = float(str_value)
-                inputs.append(float_value)
             except ValueError:
                 success = False
                 break
+            if self._source_temperature_unit is not None:
+                unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+                if unit not in TemperatureConverter.VALID_UNITS:
+                    success = False
+                    break
+                float_value = TemperatureConverter.convert(float_value, unit, self._source_temperature_unit)
+            inputs.append(float_value)
 
         if success and len(inputs) > 0:
             new_value = self._method(inputs)

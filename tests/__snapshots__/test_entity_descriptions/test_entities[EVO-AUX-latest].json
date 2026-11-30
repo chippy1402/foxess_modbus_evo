@@ -602,6 +602,36 @@
   },
   {
     "addresses": [
+      46019,
+      46018
+    ],
+    "key": "evo_reported_charge_headroom",
+    "name": "Reported Battery Charge Headroom",
+    "scale": null,
+    "signed": true,
+    "type": "sensor"
+  },
+  {
+    "addresses": [
+      39423
+    ],
+    "key": "evo_system_soc",
+    "name": "System SoC",
+    "scale": null,
+    "signed": false,
+    "type": "sensor"
+  },
+  {
+    "key": "evo_warm_up_start_margin",
+    "name": "Battery Warm-up Start Margin",
+    "sources": [
+      "bms_cell_temp_low_1",
+      "battery_warm_up_start_temperature"
+    ],
+    "type": "lambda"
+  },
+  {
+    "addresses": [
       46619
     ],
     "key": "export_current_limit",

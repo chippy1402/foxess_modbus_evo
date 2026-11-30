@@ -94,3 +94,8 @@ registers `30000`–`49999`. Extending the sweep to `50000`–`65535` turned up 
 The foxess_modbus fork in this repository adds read-only entities for the EVO: **Battery Warm-up** (on/off),
 **Battery Warm-up Start / End Temperature**, and **Battery Warm-up Period 1–3** (e.g. `01:11-02:22`, or
 `Off`).
+
+The optional **Battery Warm-up Start Margin** diagnostic reports the minimum cell temperature minus the
+configured start temperature. A negative value means the coldest cell is below the configured threshold.
+This comparison works regardless of the warm-up enable setting. Heater activity has no confirmed register
+mapping and cannot be inferred from the margin alone.
