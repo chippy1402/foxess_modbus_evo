@@ -10,7 +10,7 @@
 
 A Home Assistant custom component which communicates with FoxESS inverters locally via Modbus (no cloud).
 
-**This maintained fork** ([chippy1402/foxess_modbus_evo](https://github.com/chippy1402/foxess_modbus_evo)) is based on [james194zt/foxess_modbus_evo](https://github.com/james194zt/foxess_modbus_evo). It adds **FoxESS EVO 10-H** support on the markybry register map: charge periods **48010–48023**, BMS pack sensors (**37609–37632**), corrected SOC/SoH, EPS/load power, and computed remaining kWh. See [docs/INSTALL_HA.md](docs/INSTALL_HA.md) for Raspberry Pi / HA OS install steps.
+**This maintained fork** ([chippy1402/foxess_modbus_evo](https://github.com/chippy1402/foxess_modbus_evo)) is based on [james194zt/foxess_modbus_evo](https://github.com/james194zt/foxess_modbus_evo). It adds **FoxESS EVO 10-H** support on the markybry register map: Mode Scheduler (switch at **48000**, managed slots at **48010–48089**), BMS pack sensors (**37609–37632**), corrected SOC/SoH, EPS/load power, and computed remaining kWh.
 
 HA domain: **`foxess_modbus`** — integration name **FoxESS - Modbus** (not `foxess_modbus_evo`).
 
@@ -33,7 +33,15 @@ See the documentation for details.
 
 ## Installation
 
-### HACS (recommended on Home Assistant OS / Raspberry Pi)
+### Home Assistant Marketplace (2026.11 and later)
+
+1. Open **Settings → Marketplace** and choose **Add from link**. Connect GitHub if prompted.
+2. Add `https://github.com/chippy1402/foxess_modbus_evo` as an **Integration** and install **FoxESS - Modbus**.
+3. For a new setup, follow the integration setup flow. For the EVO 10-H, select **AUX** with holding registers.
+
+For an existing installation from this fork, install updates under **Settings → Updates**, then restart Home Assistant to load the new version. See the [Home Assistant Marketplace guide](https://www.home-assistant.io/integrations/marketplace/) for custom repository and update details.
+
+### HACS (older Home Assistant versions)
 
 This fork installs from **source** (no `zip_release`) so commit-based testing works without a GitHub release zip. Upstream uses tagged zip releases instead — see [docs/FORK_HACS.md](docs/FORK_HACS.md). Contributing EVO changes back upstream: [docs/UPSTREAM_PR.md](docs/UPSTREAM_PR.md).
 
@@ -59,11 +67,25 @@ For non-EVO inverters, the original [nathanmarlor/foxess_modbus](https://github.
 
 ![Example](images/example.png)
 
+### EVO battery diagnostics
+
+[v0.1.5](https://github.com/chippy1402/foxess_modbus_evo/releases/tag/v0.1.5) adds three optional, read-only diagnostics. Enable them from the FoxESS device’s entity list in Home Assistant:
+
+- **System SoC** reports the inverter’s system-level battery percentage.
+- **Reported Battery Charge Headroom** shows the charge power limit reported to Remote Control.
+- **Battery Warm-up Start Margin** compares the coldest cell temperature with the configured warm-up start threshold. A negative value means the cell is below the threshold. See the [warm-up notes](docs/evo/battery-warm-up.md) for the limits of this reading.
+
 ## Charge Periods
 
-If your inverter supports setting charge periods, you can use install the [Charge Periods lovelace card](https://github.com/nathanmarlor/foxess_modbus_charge_period_card):
+If your inverter supports legacy charge periods, you can install the [Charge Periods Lovelace card](https://github.com/nathanmarlor/foxess_modbus_charge_period_card):
 
 ![Charge Periods](images/charge-periods.png)
+
+### EVO Mode Scheduler
+
+EVO uses the separate Mode Scheduler services `foxess_modbus.get_evo_schedule`, `foxess_modbus.set_evo_schedule`, and `foxess_modbus.set_evo_schedule_enabled`. See the [EVO Mode Scheduler documentation](docs/evo/mode-scheduler.md) for the register layout and firmware behaviour.
+
+Starting with [v0.1.4](https://github.com/chippy1402/foxess_modbus_evo/releases/tag/v0.1.4), the integration carries forward the raw register values of untouched slots when it sends a full schedule block. The writer accepts the EVO firmware clearing the Force Charge flag on read-back.
 
 ## Services
 
