@@ -7,6 +7,8 @@ from homeassistant.components.number import NumberDeviceClass
 from homeassistant.components.number import NumberMode
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.components.sensor import SensorStateClass
+from homeassistant.const import EntityCategory
+from homeassistant.const import UnitOfTemperature
 from homeassistant.const import UnitOfTime
 
 from custom_components.foxess_modbus.entities.base_validator import BaseValidator
@@ -3328,6 +3330,30 @@ def _configuration_entities() -> Iterable[EntityFactory]:
         name="Mode Scheduler",
         icon_func=lambda on: "mdi:calendar-clock" if on else "mdi:calendar-remove",
     )
+    # These registers are also used by the EVO remote control manager.
+    yield ModbusSensorDescription(
+        key="evo_system_soc",
+        addresses=[ModbusAddressesSpec(holding=[39423], models=Inv.EVO)],
+        name="System SoC",
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="%",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        signed=False,
+        validate=[Range(0, 100)],
+    )
+    yield ModbusSensorDescription(
+        key="evo_reported_charge_headroom",
+        addresses=[ModbusAddressesSpec(holding=[46019, 46018], models=Inv.EVO)],
+        name="Reported Battery Charge Headroom",
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="W",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        post_process=abs,
+    )
     # Battery warm-up (undocumented, found by testing). Read-only: writes are refused with Illegal Data Address,
     # so change these in the Fox app / Fox Cloud. See docs/evo/battery-warm-up.md
     yield ModbusBinarySensorDescription(
@@ -3355,6 +3381,19 @@ def _configuration_entities() -> Iterable[EntityFactory]:
             name=f"Battery Warm-up Period {period}",
             icon="mdi:clock-outline",
         )
+    yield ModbusLambdaSensorDescription(
+        key="evo_warm_up_start_margin",
+        models=[EntitySpec(register_types=[RegisterType.HOLDING], models=Inv.EVO)],
+        sources=["bms_cell_temp_low_1", "battery_warm_up_start_temperature"],
+        method=lambda values: round(values[0] - values[1], 1) if len(values) == 2 else None,
+        source_temperature_unit=UnitOfTemperature.CELSIUS,
+        name="Battery Warm-up Start Margin",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="°C",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        icon="mdi:thermometer",
+    )
 
     yield ModbusWorkModeSelectDescription(
         key="work_mode",

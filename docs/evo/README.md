@@ -79,6 +79,9 @@ This repository's foxess_modbus fork implements the findings:
 - Work mode (`49203`) written with the correct 1-based codes; Remote Control puts the previous work mode back
   when it's disabled.
 - Read-only **Battery Warm-up** entities (on/off, start/end temperature, periods 1–3).
+- Optional read-only diagnostics, disabled by default: **System SoC** (`39423`), **Reported Battery Charge
+  Headroom** (the magnitude of `46018`–`46019`, as used by Remote Control), and **Battery Warm-up Start
+  Margin** (minimum cell temperature minus the configured start temperature).
 - Battery temperature sensors named for what they measure: **Battery 1 BMS Board Temp** (`37611`) and
   **Battery 1 Min Cell Temp** (`37618`, formerly "Ambient Temp").
 - Read-only sensors for the installer settings, and **Version: BCU** (`37003`).
