@@ -41,7 +41,7 @@ _READ_COUNT = group_address(MANAGED_GROUP_COUNT) - SCHEDULER_ENABLE_ADDRESS
 _FIRST_GROUP_OFFSET = group_address(0) - SCHEDULER_ENABLE_ADDRESS
 # Give the inverter a moment to apply writes before reading back
 _VERIFY_DELAY_SECS = 1.0
-# The service sets the schedule fields at offsets 0–6. Offsets 7–9 are firmware metadata.
+# The service sets the schedule fields at offsets 0-6. Offsets 7-9 are firmware metadata.
 _GROUP_METADATA_OFFSET = 7
 # Group offset +8 (flags): the inverter stores 0 there for a Force Charge slot written over Modbus, whatever
 # was written, and still grid-charges. Write the app's value but don't compare it.
