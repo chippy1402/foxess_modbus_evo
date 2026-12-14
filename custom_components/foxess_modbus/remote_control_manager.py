@@ -32,12 +32,14 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
         self._charge_power: int | None = None
         self._max_soc_override: int | None = None
         self._is_updating = False
+        self._recover_to_self_use = False
         # Work mode register value from before remote control wrote its fallback mode, restored on Disable
         self._work_mode_before_remote_control: int | None = None
 
         modbus_addresses = [
             *self._addresses.battery_soc,
             self._addresses.work_mode,
+            self._addresses.mode_scheduler_enable,
             self._addresses.max_soc,
             *self._addresses.invbatpower,
             *(self._addresses.pwr_limit_bat_up if self._addresses.pwr_limit_bat_up is not None else []),
@@ -52,9 +54,15 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
         return self._mode
 
     async def set_mode(self, mode: RemoteControlMode) -> None:
+        if (
+            self._addresses.mode_scheduler_enable is not None
+            and mode != RemoteControlMode.DISABLE
+            and not self._controller.is_connected
+        ):
+            return
         if self._mode != mode:
             self._mode = mode
-            await self._update()
+            await self.poll_complete_callback()
 
     @property
     def charge_power(self) -> int | None:
@@ -85,14 +93,25 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
             self._prev_mode = RemoteControlMode.DISABLE
             return
 
-        if self._mode == RemoteControlMode.DISABLE:
+        if self._recover_to_self_use:
+            scheduler = self._read(self._addresses.mode_scheduler_enable, signed=False)
+            if scheduler not in (0, 1):
+                return  # Wait for a valid scheduler reading before making any recovery writes.
+            if scheduler == 0:
+                await self._disable_remote_control(WorkMode.SELF_USE)
+            self._remote_control_enabled = False
+            self._work_mode_before_remote_control = None
+            self._recover_to_self_use = False
+
+        mode = self._mode
+        if mode == RemoteControlMode.DISABLE:
             await self._update_disable()
-        elif self._mode == RemoteControlMode.FORCE_CHARGE:
+        elif mode == RemoteControlMode.FORCE_CHARGE:
             await self._update_charge()
-        elif self._mode == RemoteControlMode.FORCE_DISCHARGE:
+        elif mode == RemoteControlMode.FORCE_DISCHARGE:
             await self._update_discharge()
 
-        self._prev_mode = self._mode
+        self._prev_mode = mode if self._controller.is_connected else RemoteControlMode.DISABLE
 
     async def _update_disable(self) -> None:
         await self._disable_remote_control()
@@ -319,8 +338,8 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
         # If we did have it enabled, but then restarted, then we just need to let the watchdog catch it.
 
         if self._remote_control_enabled:
-            self._remote_control_enabled = False
             await self._controller.write_register(self._addresses.remote_enable, 0)
+            self._remote_control_enabled = False
 
         # This might not be available, e.g. on H1 LAN
         if (
@@ -352,17 +371,22 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
             self._is_updating = False
 
     async def became_connected_callback(self) -> None:
-        self._remote_control_enabled = False
-        if self._is_updating:
-            return
-        self._is_updating = True
-        try:
-            await self._update()
-        finally:
-            self._is_updating = False
+        if not self._recover_to_self_use:
+            self._remote_control_enabled = False
+        await self.poll_complete_callback()
 
     def update_callback(self, changed_addresses: set[int]) -> None:
         pass
 
     def is_connected_changed_callback(self) -> None:
-        pass
+        if (
+            self._addresses.mode_scheduler_enable is not None
+            and not self._controller.is_connected
+            and (
+                self._mode != RemoteControlMode.DISABLE
+                or self._remote_control_enabled
+                or self._work_mode_before_remote_control is not None
+            )
+        ):
+            self._recover_to_self_use = True
+            self._mode = RemoteControlMode.DISABLE

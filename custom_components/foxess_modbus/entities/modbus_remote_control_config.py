@@ -50,6 +50,9 @@ class ModbusRemoteControlAddressConfig:
     pv_voltages: list[int]
     """Array of pvx_voltage addresses for PV strings"""
 
+    mode_scheduler_enable: int | None = None
+    """EVO scheduler switch, checked before restoring Self Use after a lost connection."""
+
 
 class RemoteControlAddressSpec:
     """
