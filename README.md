@@ -75,6 +75,10 @@ For non-EVO inverters, the original [nathanmarlor/foxess_modbus](https://github.
 - **Reported Battery Charge Headroom** shows the charge power limit reported to Remote Control.
 - **Battery Warm-up Start Margin** compares the coldest cell temperature with the configured warm-up start threshold. A negative value means the cell is below the threshold. See the [warm-up notes](docs/evo/battery-warm-up.md) for the limits of this reading.
 
+### EVO remote control after a connection loss
+
+If the integration loses its Modbus connection during Force Charge or Force Discharge, it clears the requested mode. The inverter watchdog handles the outage. After reconnecting, the integration selects Self Use if the Mode Scheduler is off. An enabled scheduler keeps control of the inverter. Predbat or another controller can issue a fresh command once the connection is back.
+
 ## Charge Periods
 
 If your inverter supports legacy charge periods, you can install the [Charge Periods Lovelace card](https://github.com/nathanmarlor/foxess_modbus_charge_period_card):

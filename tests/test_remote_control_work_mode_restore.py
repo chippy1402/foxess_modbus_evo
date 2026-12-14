@@ -5,7 +5,10 @@ Values follow the EVO: 49203 uses 1-based codes and reads 255 while under remote
 
 from typing import Any
 
+import pytest
+
 from custom_components.foxess_modbus.common.entity_controller import RemoteControlMode
+from custom_components.foxess_modbus.common.evo_schedule import SCHEDULER_ENABLE_ADDRESS
 from custom_components.foxess_modbus.entities.modbus_remote_control_config import ModbusRemoteControlAddressConfig
 from custom_components.foxess_modbus.entities.modbus_remote_control_config import WorkMode
 from custom_components.foxess_modbus.remote_control_manager import RemoteControlManager
@@ -24,12 +27,14 @@ ADDRESSES = ModbusRemoteControlAddressConfig(
     invbatpower=[39238, 39237],
     pwr_limit_bat_up=[46019, 46018],
     pv_voltages=[39070, 39072, 39074],
+    mode_scheduler_enable=SCHEDULER_ENABLE_ADDRESS,
 )
 
 
 class FakeController:
     def __init__(self, registers: dict[int, int]) -> None:
         self.registers = dict(registers)
+        self.writes: list[tuple[int, int]] = []
         self.is_connected = True
         self.inverter_capacity = 10000
 
@@ -42,15 +47,16 @@ class FakeController:
         return self.registers.get(address)
 
     async def write_register(self, address: int, value: int) -> None:
+        self.writes.append((address, value))
         self.registers[address] = value
 
     async def write_registers(self, start: int, values: list[int]) -> None:
         for i, value in enumerate(values):
-            self.registers[start + i] = value
+            await self.write_register(start + i, value)
 
 
 def _manager(work_mode: int, soc: int = 50) -> tuple[RemoteControlManager, FakeController]:
-    controller = FakeController({WORK_MODE: work_mode, 39423: soc, 46610: 100})
+    controller = FakeController({WORK_MODE: work_mode, 39423: soc, 46610: 100, SCHEDULER_ENABLE_ADDRESS: 0})
     return RemoteControlManager(controller, ADDRESSES, poll_rate=10), controller  # type: ignore[arg-type]
 
 
@@ -93,3 +99,51 @@ async def test_does_not_restore_remote_control_state_255() -> None:
     await manager.set_mode(RemoteControlMode.DISABLE)
 
     assert controller.registers[WORK_MODE] == FEED_IN  # left on the fallback rather than writing 255
+
+
+@pytest.mark.parametrize("mode", [RemoteControlMode.FORCE_CHARGE, RemoteControlMode.FORCE_DISCHARGE])
+async def test_reconnect_does_not_replay_force_mode(mode: RemoteControlMode) -> None:
+    manager, controller = _manager(FEED_IN)
+    await manager.set_mode(mode)
+    assert controller.registers[46001] == 1
+
+    controller.is_connected = False
+    manager.is_connected_changed_callback()
+    await manager.poll_complete_callback()
+    await manager.set_mode(mode)  # A command sent while disconnected must not be queued.
+    controller.registers[46001] = 0  # Inverter watchdog expired during the outage
+    controller.is_connected = True
+    controller.writes.clear()
+    await manager.became_connected_callback()
+    await manager.poll_complete_callback()
+
+    assert controller.registers[46001] == 0
+    assert controller.registers[WORK_MODE] == SELF_USE
+    assert manager.mode == RemoteControlMode.DISABLE
+    assert controller.writes == [(46001, 0), (WORK_MODE, SELF_USE)]
+
+    await manager.set_mode(mode)
+    assert controller.registers[46001] == 1
+
+
+async def test_reconnect_waits_for_scheduler_status_and_leaves_active_schedule_in_control() -> None:
+    manager, controller = _manager(SELF_USE)
+    await manager.set_mode(RemoteControlMode.FORCE_CHARGE)
+    controller.is_connected = False
+    manager.is_connected_changed_callback()
+    controller.registers.pop(SCHEDULER_ENABLE_ADDRESS)
+    controller.registers[46001] = 0  # Inverter watchdog expired during the outage
+    controller.is_connected = True
+
+    controller.writes.clear()
+    await manager.became_connected_callback()
+    assert manager.mode == RemoteControlMode.DISABLE
+    assert controller.writes == []
+
+    controller.registers[SCHEDULER_ENABLE_ADDRESS] = 1
+    controller.registers[46001] = 1  # The inverter's scheduler can own remote control now.
+    await manager.poll_complete_callback()
+    await manager.poll_complete_callback()
+
+    assert controller.writes == []
+    assert manager.mode == RemoteControlMode.DISABLE

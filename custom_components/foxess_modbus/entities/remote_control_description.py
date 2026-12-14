@@ -1,3 +1,4 @@
+from ..common.evo_schedule import SCHEDULER_ENABLE_ADDRESS
 from ..common.types import Inv
 from .modbus_remote_control_config import ModbusRemoteControlAddressConfig
 from .modbus_remote_control_config import ModbusRemoteControlFactory
@@ -145,6 +146,7 @@ REMOTE_CONTROL_DESCRIPTION = ModbusRemoteControlFactory(
                 battery_soc=[39423],
                 pwr_limit_bat_up=[46019, 46018],
                 pv_voltages=[39070, 39072, 39074],
+                mode_scheduler_enable=SCHEDULER_ENABLE_ADDRESS,
             ),
             models=Inv.EVO,
             dedicated_mode_select=True,
