@@ -16,7 +16,7 @@ HA domain: **`foxess_modbus`** — integration name **FoxESS - Modbus** (not `fo
 
 Supported models include:
 
-- FoxESS **EVO 10-H** (this fork)
+- FoxESS **EVO 10-H** and **EVO 10E-H** (for example, `EVO 10-5.0-H` and `EVO 10E-5-H`)
 - FoxESS H1 (including AC1, AIO-H1 and G2)
 - FoxESS H3 (including AC3 and AOI-H3)
 - FoxESS H3 PRO / SMART
@@ -37,7 +37,7 @@ See the documentation for details.
 
 1. Open **Settings → Marketplace** and choose **Add from link**. Connect GitHub if prompted.
 2. Add `https://github.com/chippy1402/foxess_modbus_evo` as an **Integration** and install **FoxESS - Modbus**.
-3. For a new setup, follow the integration setup flow. For the EVO 10-H, select **AUX** with holding registers.
+3. For a new setup, follow the integration setup flow. For the EVO 10-H and 10E-H, select **AUX** with holding registers.
 
 For an existing installation from this fork, install updates under **Settings → Updates**, then restart Home Assistant to load the new version. See the [Home Assistant Marketplace guide](https://www.home-assistant.io/integrations/marketplace/) for custom repository and update details.
 
@@ -49,7 +49,7 @@ This fork installs from **source** (no `zip_release`) so commit-based testing wo
 2. URL: `https://github.com/chippy1402/foxess_modbus_evo` — category **Integration**
 3. Install **FoxESS - Modbus**, restart Home Assistant
 4. **Settings → Devices & services → Add integration → FoxESS - Modbus**
-5. EVO 10-H: connection **AUX**, holding registers
+5. EVO 10-H and 10E-H: connection **AUX**, holding registers
 
 Manual copy: see [docs/INSTALL_HA.md](docs/INSTALL_HA.md).
 

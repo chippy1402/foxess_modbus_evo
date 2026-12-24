@@ -6,6 +6,8 @@ pytest-homeassistant-custom-component==0.13.367  # Matching version
 psutil-home-assistant  # Not sure why this is needed?
 fnv_hash_fast  # Or this?
 pytest-asyncio
+# The pinned HA test fixture patches habluetooth.util.recover_adapter, removed in v10.
+habluetooth==9.0.0
 
 # For pytest. Keep in sync with manifest.json and https://github.com/home-assistant/core/blob/master/requirements_all.txt.
 pyserial==3.5

@@ -480,8 +480,8 @@ _INVERTER_PROFILES_LIST = [
         special_registers=H3_SMART_REGISTERS,
     ),
     # FoxESS EVO series
-    # E.g. EVO 10-5.0-H
-    InverterModelProfile(InverterModel.EVO, r"^EVO \d+-([\d\.]+)-H$").add_connection_type(
+    # E.g. EVO 10-5.0-H or EVO 10E-5-H
+    InverterModelProfile(InverterModel.EVO, r"^EVO (?:\d+|10E)-([\d\.]+)-H$").add_connection_type(
         ConnectionType.AUX,
         RegisterType.HOLDING,
         versions={None: Inv.EVO},
