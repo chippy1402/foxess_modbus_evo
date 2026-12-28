@@ -237,41 +237,39 @@ class FlowHandler(FlowHandlerMixin, config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def _setup_energy_dashboard(self) -> None:
-        """Setup Energy Dashboard"""
+        """Add missing FoxESS sources to the Energy Dashboard."""
 
         manager = await data.async_get_manager(self.hass)
 
-        entity_id_prefixes = [x.entity_id_prefix for x in self._all_inverters]
+        existing = manager.data["energy_sources"] if manager.data else []
+        sources = existing.copy()
+        solar_ids = {source["stat_energy_from"] for source in existing if source["type"] == "solar"}
+        prefixes = [f"sensor.{x.entity_id_prefix}_" if x.entity_id_prefix else "sensor." for x in self._all_inverters]
 
-        def _prefix_name(name: str | None) -> str:
-            return f"sensor.{name}_" if name else "sensor."
+        for name_prefix in prefixes:
+            # The combined solar statistic already includes both PV strings.
+            if f"{name_prefix}solar_energy_total" not in solar_ids:
+                for pv in ("pv1", "pv2"):
+                    solar_id = f"{name_prefix}{pv}_energy_total"
+                    if solar_id not in solar_ids:
+                        sources.append(
+                            SolarSourceType(type="solar", stat_energy_from=solar_id, config_entry_solar_forecast=None)
+                        )
+                        solar_ids.add(solar_id)
 
-        energy_prefs = EnergyPreferencesUpdate(energy_sources=[])  # type: ignore
-        for entity_id_prefix in entity_id_prefixes:
-            name_prefix = _prefix_name(entity_id_prefix)
-            energy_prefs["energy_sources"].extend(
-                [
-                    SolarSourceType(
-                        type="solar",
-                        stat_energy_from=f"{name_prefix}pv1_energy_total",
-                        config_entry_solar_forecast=None,
-                    ),
-                    SolarSourceType(
-                        type="solar",
-                        stat_energy_from=f"{name_prefix}pv2_energy_total",
-                        config_entry_solar_forecast=None,
-                    ),
-                    BatterySourceType(
-                        type="battery",
-                        stat_energy_to=f"{name_prefix}battery_charge_total",
-                        stat_energy_from=f"{name_prefix}battery_discharge_total",
-                    ),
-                ]
-            )
+            charge = f"{name_prefix}battery_charge_total"
+            discharge = f"{name_prefix}battery_discharge_total"
+            if not any(
+                source["type"] == "battery"
+                and (source.get("stat_energy_to") == charge or source.get("stat_energy_from") == discharge)
+                for source in sources
+            ):
+                sources.append(BatterySourceType(type="battery", stat_energy_to=charge, stat_energy_from=discharge))
 
-        for entity_id_prefix in entity_id_prefixes:
-            name_prefix = _prefix_name(entity_id_prefix)
-            energy_prefs["energy_sources"].append(
+        # Home Assistant uses one grid entry. Keep its tariff and export settings intact.
+        if prefixes and not any(source["type"] == "grid" for source in existing):
+            name_prefix = prefixes[0]
+            sources.append(
                 GridSourceType(
                     type="grid",
                     stat_energy_from=f"{name_prefix}grid_consumption_energy_total",
@@ -286,7 +284,9 @@ class FlowHandler(FlowHandlerMixin, config_entries.ConfigFlow, domain=DOMAIN):
                 )
             )
 
-        await manager.async_update(energy_prefs)
+        if len(sources) != len(existing):
+            energy_prefs = EnergyPreferencesUpdate(energy_sources=sources)  # type: ignore
+            await manager.async_update(energy_prefs)
 
     @staticmethod
     @callback
